@@ -25,6 +25,7 @@ import me.faulk.codeplugme.usb.RadioDevice
 import me.faulk.codeplugme.usb.RadioDeviceRepository
 import me.faulk.codeplugme.usb.RadioTransferService
 import me.faulk.codeplugme.usb.RadioTransfers
+import me.faulk.codeplugme.usb.TransferLog
 import me.faulk.codeplugme.usb.TransferState
 import me.faulk.codeplugme.usb.effectiveModelId
 import me.faulk.codeplugme.usb.writeRefusalReason
@@ -365,6 +366,37 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Dismiss a finished or failed transfer. */
     fun acknowledgeTransfer() = RadioTransfers.acknowledge()
+
+    /**
+     * Read the radio back to validate the write that just finished.
+     *
+     * Asks for USB permission again first, because the cable may have been
+     * replugged while the write-complete dialog was open.
+     */
+    fun validateLastWrite() = viewModelScope.launch {
+        val device = RadioTransferService.validatableDevice()
+        if (device == null) {
+            RadioTransfers.acknowledge()
+            return@launch showError("There is no write to validate.")
+        }
+        if (!devices.requestPermission(device)) {
+            RadioTransfers.acknowledge()
+            return@launch showError("USB permission is needed to reach ${device.label}.")
+        }
+        if (!RadioTransferService.startVerify(context)) {
+            showError("The radio is already busy with another transfer.")
+        }
+    }
+
+    // ----------------------------------------------------------------- log
+
+    /** Every transfer outcome kept on this phone, for reading back later. */
+    val transferLog = TransferLog.get(context.filesDir)
+
+    /** Forget the transfer log. */
+    fun clearTransferLog() = viewModelScope.launch(Dispatchers.IO) {
+        runCatching { transferLog.clear() }.onFailure { showError(it) }
+    }
 
     // ------------------------------------------------------------- recovery
 

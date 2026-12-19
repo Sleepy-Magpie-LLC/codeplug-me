@@ -76,6 +76,7 @@ fun RadioScreen(
     onRename: (LibraryEntry) -> Unit,
     onDuplicate: (LibraryEntry) -> Unit,
     onDelete: (LibraryEntry) -> Unit,
+    onOpenLog: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     LazyColumn(modifier.fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp)) {
@@ -87,7 +88,9 @@ fun RadioScreen(
                 onRefresh = onRefresh,
                 onRead = onRead,
             )
-            Spacer(Modifier.height(24.dp))
+            // Errors seen at the radio are kept here to read back at a desk.
+            TextButton(onClick = onOpenLog) { Text("Transfer log") }
+            Spacer(Modifier.height(16.dp))
         }
 
         if (codeplug.isOpen) {

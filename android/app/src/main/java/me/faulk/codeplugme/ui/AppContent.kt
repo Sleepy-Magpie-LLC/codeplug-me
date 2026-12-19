@@ -6,6 +6,8 @@ import androidx.compose.material.icons.filled.Save
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -42,6 +44,7 @@ import me.faulk.codeplugme.ui.config.QytSettingsScreen
 import me.faulk.codeplugme.ui.home.RadioScreen
 import me.faulk.codeplugme.ui.importer.ImportViewModel
 import me.faulk.codeplugme.ui.importer.RepeaterImportScreen
+import me.faulk.codeplugme.ui.log.TransferLogScreen
 import me.faulk.codeplugme.ui.members.MemberCandidate
 import me.faulk.codeplugme.ui.members.MemberListScreen
 import me.faulk.codeplugme.ui.members.MemberPickerScreen
@@ -108,7 +111,17 @@ fun AppContent(
             onRename = onRenameRequest,
             onDuplicate = { vm.duplicate(it.id) },
             onDelete = onDeleteRequest,
+            onOpenLog = { push(Destination.TransferLog) },
         )
+
+        Destination.TransferLog -> {
+            val entries by vm.transferLog.entries.collectAsStateWithLifecycle()
+            TransferLogScreen(
+                entries = entries,
+                onClear = { vm.clearTransferLog() },
+                onBack = pop,
+            )
+        }
 
         Destination.Config -> ConfigDestination(vm, codeplug, push, scope)
 

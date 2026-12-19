@@ -31,8 +31,11 @@ The app opens on the **Radio** screen, which is the whole of the common job:
    to be plugged in.
 3. **Read from Radio** pulls the codeplug off and files it in your codeplugs.
 4. **Write** next to any codeplug sends it back, after a confirmation that says
-   where that codeplug came from, and on a KT-5000 reads the radio back
-   afterwards to check what it kept.
+   where that codeplug came from. On a KT-5000 it then asks whether to
+   **validate** the write, which reads the radio back to check what it kept.
+5. **Transfer log** (under the radio card) keeps every read, write, validation
+   and error with its full text, so a failure seen at the radio can be read or
+   copied out later.
 
 Codeplugs live in the app's own storage rather than being picked from the file
 system each time, so writing one is a couple of taps. Import and export move

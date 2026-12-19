@@ -36,8 +36,28 @@ import me.faulk.codeplugme.usb.Verification
 fun TransferOverlay(
     state: TransferState,
     onAcknowledge: () -> Unit,
+    onValidate: () -> Unit,
     onAcceptRead: (TransferState.ReadComplete) -> Unit,
 ) {
+    // A write that can be validated asks first. Validation reads the whole
+    // radio back and reboots it again, so it is the user's call.
+    if (state is TransferState.WriteComplete && state.verification is Verification.Offered) {
+        AlertDialog(
+            onDismissRequest = onAcknowledge,
+            title = { Text("Write complete") },
+            text = {
+                Text(
+                    "The codeplug was written to ${state.deviceLabel}. Do you want to " +
+                        "validate the write? This reads the radio back to confirm it kept " +
+                        "everything, and the radio restarts once more."
+                )
+            },
+            confirmButton = { TextButton(onClick = onValidate) { Text("Validate") } },
+            dismissButton = { TextButton(onClick = onAcknowledge) { Text("Skip") } },
+        )
+        return
+    }
+
     when (state) {
         is TransferState.Idle -> Unit
 
@@ -53,7 +73,7 @@ fun TransferOverlay(
                 val verb = when (state.kind) {
                     TransferKind.READ -> "Reading from"
                     TransferKind.WRITE -> "Writing to"
-                    TransferKind.VERIFY -> "Checking what was kept on"
+                    TransferKind.VERIFY -> "Validating the write on"
                 }
                 Text(
                     "$verb ${state.deviceLabel}",
@@ -90,8 +110,8 @@ fun TransferOverlay(
         )
 
         // The title comes from the read-back, not from the write: acks alone
-        // cannot tell these three outcomes apart, and the difference between
-        // them is the whole reason the read-back happens.
+        // cannot tell these outcomes apart, and the difference between them is
+        // the whole reason the read-back happens.
         is TransferState.WriteComplete -> AlertDialog(
             onDismissRequest = onAcknowledge,
             title = {
@@ -110,22 +130,24 @@ fun TransferOverlay(
                     Text("The codeplug was written to ${state.deviceLabel}.")
                     when (val v = state.verification) {
                         is Verification.Clean -> Text(
-                            "Read back afterwards and checked: the radio holds exactly " +
-                                "what was sent."
+                            "Validated: the radio holds exactly what was sent."
                         )
+
+                        // Handled by the dialog above; listed so the when stays exhaustive.
+                        is Verification.Offered -> Unit
 
                         is Verification.NotSupported -> Text(
                             "Power-cycle the radio to be sure it has committed the change."
                         )
 
                         is Verification.Unavailable -> Text(
-                            "It could not be read back to check, so what the radio kept is " +
-                                "unconfirmed: ${v.reason}"
+                            "It could not be read back to validate, so what the radio kept " +
+                                "is unconfirmed: ${v.reason}"
                         )
 
                         is Verification.Mismatched -> {
                             Text(
-                                "Reading it back found bytes the radio did not keep. Write " +
+                                "Validation found bytes the radio did not keep. Write " +
                                     "it again, and check the radio before using it on the air.",
                                 color = MaterialTheme.colorScheme.error,
                             )
@@ -145,7 +167,13 @@ fun TransferOverlay(
         is TransferState.Failed -> AlertDialog(
             onDismissRequest = onAcknowledge,
             title = {
-                Text(if (state.kind == TransferKind.READ) "Read failed" else "Write failed")
+                Text(
+                    when (state.kind) {
+                        TransferKind.READ -> "Read failed"
+                        TransferKind.WRITE -> "Write failed"
+                        TransferKind.VERIFY -> "Validation failed"
+                    }
+                )
             },
             text = {
                 // Scrollable and selectable: a link failure carries a
@@ -156,6 +184,10 @@ fun TransferOverlay(
                     modifier = Modifier.verticalScroll(rememberScrollState()),
                 ) {
                     SelectionContainer { Text(state.message) }
+                    Text(
+                        "Saved to the transfer log on the Radio tab.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
                     // The difference between "nothing happened" and "your radio
                     // may be holding half a codeplug" is the single most
                     // important thing this dialog can say.

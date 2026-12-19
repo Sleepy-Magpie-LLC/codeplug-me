@@ -36,6 +36,13 @@ sealed interface Verification {
     /** The radio holds exactly what was sent. */
     data object Clean : Verification
 
+    /**
+     * The write finished and can be validated, but the user has not chosen to
+     * yet. Validating costs a full read and another radio reboot, so it is
+     * offered rather than run automatically.
+     */
+    data object Offered : Verification
+
     /** Not checked, because this radio's write cannot be verified this way. */
     data object NotSupported : Verification
 

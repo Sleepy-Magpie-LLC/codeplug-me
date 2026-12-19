@@ -144,6 +144,7 @@ fun CodeplugApp(vm: AppViewModel) {
             TransferOverlay(
                 state = transfer,
                 onAcknowledge = vm::acknowledgeTransfer,
+                onValidate = { vm.validateLastWrite() },
                 onAcceptRead = { vm.acceptRead(it) },
             )
         }

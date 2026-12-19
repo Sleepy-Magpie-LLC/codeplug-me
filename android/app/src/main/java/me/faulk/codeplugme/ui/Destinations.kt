@@ -40,6 +40,9 @@ sealed interface Destination {
     /** Building a codeplug from nearby repeaters, reached from [More]. */
     data object RepeaterImport : Destination
 
+    /** Every transfer outcome kept on this phone, reached from [Radio]. */
+    data object TransferLog : Destination
+
     /** Bulk-editing the current channel selection. */
     data class BulkChannels(val slots: Set<Int>) : Destination
 }

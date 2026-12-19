@@ -2,6 +2,7 @@
 name = "codeplugme-core"
 version = "0.1.0"
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 description = "Protocol and codeplug core for programming the AnyTone AT-D878UVII Plus and QYT KT-5000 over USB serial"
 

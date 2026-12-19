@@ -1,0 +1,11 @@
+# Pins the Rust toolchain for every build: the macOS app (build-rust.sh), the
+# Android app (Gradle's cargoNdk task) and CI. rustup installs it, with the
+# cross targets below, on first use.
+[toolchain]
+channel = "1.100.0"
+targets = [
+    "aarch64-apple-darwin",
+    "x86_64-apple-darwin",
+    "aarch64-linux-android",
+    "x86_64-linux-android",
+]

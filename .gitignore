@@ -11,3 +11,4 @@ Cargo.lock
 /libcodeplugme_core.a
 build_output.log
 /dist
+.DS_Store

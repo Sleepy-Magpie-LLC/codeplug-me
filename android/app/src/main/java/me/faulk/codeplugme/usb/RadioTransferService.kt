@@ -81,7 +81,7 @@ class RadioTransferService : Service() {
                     val image = session.use(request.device, request.modelId) { transport ->
                         readImage(transport, request.modelId, listener)
                     }
-                    RadioTransfers.publish(TransferState.ReadComplete(image, request.modelId))
+                    finish(request, TransferState.ReadComplete(image, request.modelId))
                 }
 
                 TransferKind.WRITE -> {
@@ -92,15 +92,25 @@ class RadioTransferService : Service() {
                         // confirmation cannot be skipped by a default argument.
                         writeImage(transport, image, true, label, listener)
                     }
-                    RadioTransfers.publish(
-                        TransferState.WriteComplete(label, verify(session, request, image))
-                    )
+                    // Validation is offered, not run: it costs a full read and
+                    // another reboot, and the user decides whether that is
+                    // worth it right now.
+                    val canVerify =
+                        runCatching { supportsWriteVerify(request.modelId) }.getOrDefault(false)
+                    lastWrite = if (canVerify) request else null
+                    val verification =
+                        if (canVerify) Verification.Offered else Verification.NotSupported
+                    finish(request, TransferState.WriteComplete(label, verification))
                 }
 
-                TransferKind.VERIFY -> error("verification runs inside a write")
+                TransferKind.VERIFY -> {
+                    val image = requireNotNull(request.image) { "validation needs the written image" }
+                    finish(request, TransferState.WriteComplete(label, verify(session, request, image)))
+                }
             }
         } catch (e: Throwable) {
-            RadioTransfers.publish(
+            finish(
+                request,
                 TransferState.Failed(
                     kind = request.kind,
                     message = e.userMessage + probeReport(session, request, progressed),
@@ -108,6 +118,14 @@ class RadioTransferService : Service() {
                 )
             )
         }
+    }
+
+    /** Publish a transfer's outcome and record it in the [TransferLog]. */
+    private fun finish(request: TransferRequest, state: TransferState) {
+        TransferLog.describe(state, request.modelId, System.currentTimeMillis())?.let { entry ->
+            runCatching { TransferLog.get(filesDir).append(entry) }
+        }
+        RadioTransfers.publish(state)
     }
 
     /**
@@ -120,9 +138,10 @@ class RadioTransferService : Service() {
      * own memory went unnoticed for days (2026-09-09). The core now refuses to
      * send that region at all, and this says so instead of assuming it.
      *
+     * Runs only when the user chooses it after a write, as its own transfer.
      * Its own session, necessarily: the radio reboots when the port closes, and
      * that reboot is also what commits the write. So the first attempt waits for
-     * the radio to come back, and a failed attempt is retried, because a failure
+     * the radio to come back (the user may tap Validate straight away), and a failed attempt is retried, because a failure
      * here usually means it was still booting. Each attempt costs another reboot
      * on close, which is why there are only a few.
      */
@@ -193,7 +212,7 @@ class RadioTransferService : Service() {
         val title = when (kind) {
             TransferKind.READ -> "Reading codeplug from radio"
             TransferKind.WRITE -> "Writing codeplug to radio"
-            TransferKind.VERIFY -> "Checking what the radio kept"
+            TransferKind.VERIFY -> "Validating the write"
         }
         val builder = Notification.Builder(this, CHANNEL_ID)
             .setContentTitle(title)
@@ -292,6 +311,31 @@ class RadioTransferService : Service() {
         ): Boolean {
             if (!RadioTransfers.claim(TransferKind.WRITE, device.label)) return false
             pendingRequest = TransferRequest(TransferKind.WRITE, device, modelId, image)
+            launch(context)
+            return true
+        }
+
+        /**
+         * The last write that can be validated, kept so the user can ask for
+         * validation after seeing the write finish. Cleared once used.
+         */
+        @Volatile
+        private var lastWrite: TransferRequest? = null
+
+        /** The radio the last write went to, if it can still be validated. */
+        fun validatableDevice(): RadioDevice? = lastWrite?.device
+
+        /**
+         * Validate the last write by reading the radio back. Returns false if
+         * there is nothing to validate or the radio is busy.
+         *
+         * USB permission must already be granted, as for [startRead].
+         */
+        fun startVerify(context: Context): Boolean {
+            val write = lastWrite ?: return false
+            if (!RadioTransfers.claim(TransferKind.VERIFY, write.device.label)) return false
+            lastWrite = null
+            pendingRequest = write.copy(kind = TransferKind.VERIFY)
             launch(context)
             return true
         }
